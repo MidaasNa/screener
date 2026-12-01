@@ -521,7 +521,7 @@ table.sc-setup td.num{font-family:"IBM Plex Mono",monospace;text-align:right}
   <div class="wordmark">
     <span class="mark" aria-hidden="true">₹</span>
     <div>
-      <h1 title="Momentum + pullback screener · NSE swing setups · build 2026-12-01a">The 10% Ledger</h1>
+      <h1 title="Momentum + pullback screener · NSE swing setups · build 2026-12-02c">The 10% Ledger</h1>
     </div>
   </div>
   <div class="controls">
@@ -1166,7 +1166,7 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
             <option value="gxw">Fresh weekly 10/50 SMA cross (≤ 8 weeks)</option>
             <option value="gxboth">Fresh 10/50 cross — daily AND weekly</option>
             <option value="gxhiadr">🚀 Fresh 10/50 cross + ADR ≥ 4% (backtested: 43% vs 33% base)</option>
-            <option value="bigmover">🚀🚀 Big Mover candidate (backtested: 48.7%/27% hit +50%/+100% vs 33%/14% base)</option>
+            <option value="bigmover">🚀🚀 Big Mover candidate (UNPROVEN: the old +50% hit rate ignored stops; as a real trade it only beat random in 2020)</option>
             <option value="volshock">Volume shockers — highest volume in 6 months+</option>
             <option value="accbo">Accumulated base — breaking out now (tight base near the highs · RS ≥ 55)</option>
             <option value="accstrong">Accumulation — strong (in a base or not)</option>
@@ -1190,6 +1190,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
             <option value="trendbreakout">🏔️ Multi-year downtrend line breakout (backtested: 20d excess +0.35% to +0.75% vs Nifty, ≥2yr line)</option>
             <option value="qvgx">💎 High ROCE + positive cash flow + low P/E + golden cross (your screen — no backtested edge)</option>
             <option value="commodity">🧪 Commodity-linked stocks (36 mapped · explains same-week moves, does NOT predict)</option>
+            <option value="hbrk">🏁 52-week-high breakout on volume — 50% run plan (small edge; most picks still lose ~15%)</option>
+            <option value="lottery">🎟 Lottery tickets — most volatile in this scan, ₹10 cr/day floor, max 10 (22% reach +20% in a month, 49% hit the -10% stop first)</option>
             <option value="newsunexplained">📰 Unexplained big movers — today's move, no news found</option>
             <option value="newsexplained">📰 Explained big movers — today's move, has a news catalyst</option>
             <option value="watchlist">Watchlist</option>
@@ -2262,6 +2264,9 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       d.sbnc = (sbp[0]!=="" && sbp[0]!=null && isFinite(+sbp[0])) ? { ago:+sbp[0], support:+sbp[1] } : null;
       var tbp = (p[57]||"").split("|");
       d.tbrk = (tbp[0]!=="" && tbp[0]!=null && isFinite(+tbp[0])) ? { ago:+tbp[0], spanYears:+tbp[1], lineNow:+tbp[2] } : null;
+      var hbp = (p[58]||"").split("|");
+      d.hbrk = (hbp[0]!=="" && hbp[0]!=null && isFinite(+hbp[0])) ? { level:+hbp[0], volMult:+hbp[1] } : null;
+      d.liq = (p[59]!=="" && p[59]!=null && isFinite(+p[59])) ? +p[59] : null;     // avg daily traded value, Rs crore (50d)
       var st = deriveStructure(d.price, d.breakout, d.basePct, d.baseBars, d.volRatio);
       d.structurePts=st.pts; d.structureLbl=st.label;
       rows.push(d);
@@ -3356,6 +3361,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       case "trendbreakout":  return !!d.tbrk;
       case "qvgx":           return qvGoldenCross(d);
       case "commodity":      return !!COMMOD_LINKS[d.symbol];
+      case "hbrk":           return !!d.hbrk;
+      case "lottery":        return !!(state.lotterySet && state.lotterySet[d.symbol]);
       case "newsunexplained": return newsMoverStatus(d.symbol)==="unexplained";
       case "newsexplained":   return newsMoverStatus(d.symbol)==="explained";
       case "mb":         return d.mb && /^(A|B)$/.test(d.mb.cls);
@@ -3393,6 +3400,61 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       c:"dim"};
   }
 
+  // 🎟 Lottery tickets — the most volatile names in this scan (top ~1.3% by ADR, capped at 10 — the same cut that was backtested:
+  // top 10 of 750 each month, Jan 2020–Oct 2026, 810 picks, next-open entry, stop -10%, sell at +20%, exit at day 21, 0.4% costs).
+  // This is NOT a prediction. It is the pool where a +20% month happens ~2.3x as often as for a typical stock — and where
+  // losing 10% happens even more often. A model on top of volatility added nothing measurable, so none is used.
+  var LOTTERY_MIN_LIQ = 10;   // rupees crore of average daily traded value (50 sessions) — the floor that was backtested
+  var LOTTERY_TXT = "Backtest of this exact list (most volatile ~1.3% of the scan, max 10, among stocks trading at least Rs 10 crore a day; 810 picks over 81 months, Jan 2020–Oct 2026): reached +20% within a month 22% of the time (a typical stock: 11%); hit the +20% target before the -10% stop 25%; hit the -10% stop first 49%; fell 15% or more at some point 30%. Ticket plan (stop -10%, sell at +20%, else exit at day 21, 0.4% costs) averaged about +0.4% per ticket — roughly break-even; the differences between liquidity floors (-0.6% to +0.4%) are within noise. At least one of the 10 usually reached +20%, so a list of tickets typically has one winner and several -10% losers. The hit rate swung by year: 31% (2020), 23%, 23%, 19%, 28%, 18% (2025), 14% (2026). Without any liquidity floor the hit rate was 25% but 35% of picks traded under Rs 20 crore a day; with the floor only 15% do. Survivorship (today's listed stocks) flatters every number, and stops fill optimistically on gaps and circuit limits — a thin stock can lock at its limit and not let you out. Adding a prediction model on top of volatility did not beat plain volatility. Size each ticket so a stop-out is a small loss — this is a capped bet, not an edge.";
+  function lotteryRanks(rows){
+    var hasLiq = rows.some(function(d){ return d.liq!=null; });
+    var cand = rows.filter(function(d){ return d.adr!=null && d.adr>0 && d.price>0 && (!hasLiq || (d.liq!=null && d.liq>=LOTTERY_MIN_LIQ)); }).sort(function(a,b){ return b.adr-a.adr; });
+    var k = Math.min(10, Math.max(1, Math.round(rows.length*0.0133))), out={}, i;
+    for(i=0;i<k && i<cand.length;i++) out[cand[i].symbol]=i+1;
+    out.__k = k; out.__n = rows.length; out.__noLiq = !hasLiq; out.__excluded = hasLiq ? rows.filter(function(d){ return d.adr>0 && (d.liq==null || d.liq<LOTTERY_MIN_LIQ); }).length : 0;
+    return out;
+  }
+  function lotteryHtml(d){
+    var rk = state.lotterySet && state.lotterySet[d.symbol]; if(!rk) return "";
+    var e=d.price, stop=e*0.90, tgt=e*1.20, ps=positionSize(e,stop), k=state.lotterySet.__k, tot=k*state.riskpct;
+    var liqTxt, liqCls="";
+    if(d.liq!=null){ var part = ps.deploy/(d.liq*1e7)*100; liqTxt = '₹'+nfmt(d.liq,1)+' cr/day · ticket = '+(part<0.01?'&lt;0.01':nfmt(part,part<0.1?3:2))+'% of a day'; if(part>1){ liqCls=" neg"; liqTxt += ' — too big, size down'; } else if(part>0.25){ liqCls=" warn"; } }
+    else liqTxt = 'not in this scan — re-run the scan';
+    return '<div class="ladder" style="margin-top:10px" title="'+esc(LOTTERY_TXT)+'">'+
+        '<div><span class="k">🎟 Ticket #'+rk+' of '+k+' · Entry</span><span class="v">≈ '+inr(e)+'</span></div>'+
+        '<div><span class="k">Stop (-10%)</span><span class="v neg">'+inr(stop)+'</span></div>'+
+        '<div><span class="k">Sell at +20%</span><span class="v pos">'+inr(tgt)+'</span></div>'+
+        '<div><span class="k">Time exit</span><span class="v">day 21 close</span></div>'+
+      '</div>'+
+      '<div class="posgrid">'+
+        '<div><div class="k">Ticket size · '+nfmt(state.riskpct,2)+'% risk, 10% stop</div><div class="v">'+nfmt(ps.qty,0)+' sh · '+inr(ps.deploy)+'</div></div>'+
+        '<div><div class="k">Liquidity (50-day avg traded)</div><div class="v'+liqCls+'">'+liqTxt+'</div></div>'+
+        '<div><div class="k">All '+k+' stop out (cap)</div><div class="v neg">≈ '+nfmt(tot,2)+'% of capital</div></div>'+
+        '<div><div class="k">Reached +20% / hit stop first</div><div class="v warn">22% (typical 11%) / 49%</div></div>'+
+      '</div>'+
+      '<p class="note warn"><b>Lottery ticket, not a forecast.</b> About 1 in 5 of these reaches +20% within a month and about 1 in 2 hits the -10% stop first; the plan breaks even on average. The hit rate was 14–31% depending on the year (18% in 2025, 14% in 2026). Only stocks trading at least ₹10 crore a day are listed'+(state.lotterySet.__excluded?' ('+state.lotterySet.__excluded+' too-thin names were left out of this scan)':'')+(state.lotterySet.__noLiq?' — <b>this scan has no liquidity data, so no floor was applied; re-run the scan</b>':'')+'. Even so, a gap or circuit limit can stop you out worse than −10%. Keep every ticket small — the cap above is what all '+k+' lose together if each stops out. Hover for the full backtest.</p>';
+  }
+
+  // "50% run plan" for the 52-week-high breakout candidate: entry / stop / trailing exit + the honest backtest numbers.
+  var RUN_STATS_TXT = "Backtest: 8,270 signals, 750 stocks, 10 years, entry at next-day open, 0.4% costs. Plan A (stop -15%, sell at +50%): 36% reached +50% before the stop (a random entry under the same rule: 30%), 46% were winners, 54% ended in a loss, median trade -15%; expectancy +11.4% per trade vs +7.9% random. In flat years (2018-19, 2022, 2024-25) only 21% reached +50% (random 18%) and expectancy was +2.0% vs +0.4%. Plan B (trailing exit, no cap): average winner +57%, average loser -14%, 18% finished at +50% or more (7% in flat years), expectancy +18.8% all years but only +2.3% in flat years. It was ahead of random entries in 6 of 9 years and behind in 2020, 2022 and 2024. All numbers are flattered because the 750 stocks are today's survivors. This is a small tilt, NOT a promise of 50% per pick.";
+  function runPlanHtml(d){
+    if(!d.hbrk) return "";
+    var e=d.price, stop=e*0.85, act=e*1.25, chk=e*1.5, ps=positionSize(e,stop);
+    return '<div class="ladder" style="margin-top:10px" title="'+esc(RUN_STATS_TXT)+'">'+
+        '<div><span class="k">🏁 Run plan · Entry</span><span class="v">≈ '+inr(e)+'</span></div>'+
+        '<div><span class="k">Hard stop (-15%)</span><span class="v neg">'+inr(stop)+'</span></div>'+
+        '<div><span class="k">Trail starts at +25%</span><span class="v">'+inr(act)+'</span></div>'+
+        '<div><span class="k">+50% checkpoint</span><span class="v pos">'+inr(chk)+'</span></div>'+
+      '</div>'+
+      '<div class="posgrid">'+
+        '<div><div class="k">Size · '+nfmt(state.riskpct,2)+'% risk, 15% stop</div><div class="v">'+nfmt(ps.qty,0)+' sh · '+inr(ps.deploy)+'</div></div>'+
+        '<div><div class="k">Broke above</div><div class="v">'+inr(d.hbrk.level)+' (52w closing high)</div></div>'+
+        '<div><div class="k">Breakout volume</div><div class="v">'+d.hbrk.volMult+'× 50-day avg</div></div>'+
+        '<div><div class="k">Reached +50% before stop</div><div class="v warn">36% (random 30%; flat years 21%)</div></div>'+
+      '</div>'+
+      '<p class="note warn"><b>How to run it:</b> buy the next session’s open (the plan was tested on exactly that). Sell if price hits the <b>hard stop</b>. Once it is up <b>+25%</b>, move the stop to <b>75% of the highest close</b> and keep lifting it with every new closing high — there is <b>no profit cap</b>; +50% is a checkpoint, not a target. If neither happens within about <b>250 sessions</b>, sell at the close. <b>Honest odds:</b> most picks lose about 15% (54% ended in a loss); the plan makes money only because the few big winners average about +57%. In flat years the edge over a random entry nearly vanishes. Hover this block for the full backtest.</p>';
+  }
+
   // which screens / filters this stock currently passes — answers "appears in which filter"
   function bookMembership(d){
     var tags = [], e = evaluateRow(d);
@@ -3424,7 +3486,7 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
     if(d.nr && d.nr.ago<=2) tags.push({t:"NR"+d.nr.n+(d.nr.bull?" ↑":"")+(d.nr.inside?" ▫inside":"")+(d.nr.ago===0?" today":" "+d.nr.ago+"d"), c: d.nr.bull?"warn":"dim"});
     if(d.gx && d.gxw) tags.push({s:"✕✕ 10/50 cross D+W", t:"✕✕ 10/50 cross aligned — daily "+(d.gx.ago===0?"today":d.gx.ago+"d")+" + weekly "+(d.gxw.ago===0?"this wk":d.gxw.ago+"w"), c:"pos"});
     if(d.gx && d.bm && d.bm.baseWidth40>=30 && d.bm.run6m>=20)
-      tags.push({s:"🚀🚀 Big Mover candidate", t:"Big Mover: fresh cross + "+d.bm.baseWidth40.toFixed(0)+"%-wide base + "+d.bm.run6m.toFixed(0)+"% 6mo run (ADR"+(d.adr!=null?" "+d.adr.toFixed(1)+"%":"")+" shown for context, not required). Backtested: +50% hit 48.7% of the time, +100% hit 27% (n=1,005) vs 33%/14% baseline — a real lift, still not a coin flip for a double.", c:"pos"});
+      tags.push({s:"🚀🚀 Big Mover candidate", t:"Big Mover: fresh cross + "+d.bm.baseWidth40.toFixed(0)+"%-wide base + "+d.bm.run6m.toFixed(0)+"% 6mo run (ADR"+(d.adr!=null?" "+d.adr.toFixed(1)+"%":"")+" shown for context, not required). The original backtest (+50% hit 48.7%, +100% hit 27% vs 33%/14% baseline) measured the best CLOSE reached within a year and ignored stops. RE-TESTED 2026-12-01 as a real trade (next-open entry, -15% stop, 0.4% costs, 750 stocks, 10y, 266 signals): the lift sits almost entirely in 2020. Excluding 2020 it is no better than a random entry (reached +50% before the stop 31% vs 27% random; expectancy +5.3% vs +5.9%; with a trailing exit +9.9% vs +9.9%), and in flat years it was slightly worse than random. Treat as UNPROVEN — shown for reference, not a backed signal.", c:"warn"});
     else if(d.gx) tags.push({t:"✕ 10/50 SMA cross "+(d.gx.ago===0?"today":d.gx.ago+"d"), c:"pos"});
     else if(d.gxw) tags.push({s:"✕ weekly 10/50 cross"+(d.gxw.from50>0.12?" (ext.)":""), t:"✕ weekly 10/50 cross "+(d.gxw.ago===0?"this week":d.gxw.ago+"w")+" · +"+Math.round(d.gxw.from50*100)+"% vs 50w"+(d.gxw.from50>0.12?" (extended)":""), c: d.gxw.from50>0.12 ? "warn" : "pos"});
     if(d.vsk && d.vsk.lvl)
@@ -3476,6 +3538,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
         " — Jeffrey Neumann's core entry (Schwager, Unknown Market Wizards): breakouts from long (1-5yr) downtrend lines, not short-term ones. Backtested on 750 stocks/10y, measured BOTH raw and excess-vs-Nifty return (raw alone overstates edge — it's mostly market drift): a 1-year line showed NO edge (20d excess -0.81% vs -0.45% baseline — worse than baseline). A real >=2-year line is different — 20d excess +0.35% vs -0.27% baseline (n=5,131); >=3-year even stronger, +0.75% vs -0.15% baseline (n=3,076). This badge only fires on lines >=2 years — shorter ones are deliberately excluded.",
       c:"pos"});
     var cmChip = commodityChip(d); if(cmChip) tags.push(cmChip);
+    if(state.lotterySet && state.lotterySet[d.symbol]) tags.push({s:"🎟 Lottery ticket #"+state.lotterySet[d.symbol]+" (22% → +20%, 49% stop first)", t:"🎟 ADR "+d.adr.toFixed(1)+"% — #"+state.lotterySet[d.symbol]+" most volatile in this scan. "+LOTTERY_TXT, c:"warn"});
+    if(d.hbrk) tags.push({s:"🏁 52w-high breakout "+d.hbrk.volMult+"× vol · run plan", t:"🏁 Closed above its 52-week closing high ("+inr(d.hbrk.level)+") today on "+d.hbrk.volMult+"× its 50-day average volume, above the 200-SMA. "+RUN_STATS_TXT, c:"warn"});
     if(d.bp) d.bp.forEach(function(x){
       var m=BASE_PATTERN[x.code]; if(!m) return;
       tags.push({s:m.emoji+" "+m.name, t:m.emoji+" "+m.name+" — "+basePatternTooltip(x).replace(/^O'Neil [a-z ]+— /,""), c: x.code==="TWT" ? "pos" : "warn"});
@@ -4397,8 +4461,10 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
     $$("#bookMA button").forEach(function(x){ x.setAttribute("aria-pressed", String(x.getAttribute("data-v")===(state.chartMA||"ema"))); });
     $$("#bookOverlay button").forEach(function(x){ var v=x.getAttribute("data-v"); x.setAttribute("aria-pressed", String(v==="rsi" ? state.bookRSI!==false : v==="sr" ? state.bookSR!==false : v==="vwap" ? state.bookVwap!==false : v==="trend" ? state.bookTrend!==false : v==="stretch" ? state.bookStretchBand===true : v==="fii" ? state.bookFiiWindow!==false : v==="vap" ? state.bookVap===true : v==="nifty" ? state.bookNifty===true : v==="sd" ? state.bookSD===true : state.bookPat!==false)); });
     var rows = parseBatch($("#batchInput").value);
+    state.lotterySet = lotteryRanks(rows);
     var pool = rows.filter(function(d){ return bookInScope(d, scope); });
-    if(scope==="holdings"){
+    if(scope==="lottery") pool.sort(function(a,b){ return state.lotterySet[a.symbol]-state.lotterySet[b.symbol]; });
+    else if(scope==="holdings"){
       var urgency={EXIT:0, "TRIM / TIGHTEN":1, "HOLD — cut size":2, "HOLD & RIDE":3};
       var openBySym={}; jList().forEach(function(p){ if(p.status==="open") openBySym[p.symbol]=p; });
       pool.sort(function(a,b){
@@ -4564,7 +4630,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
         '</div>';
       })()+
       (rrBad ? '<p class="note neg">Reward:risk is below the 2:1 gate — skip this one, or wait for a tighter entry / lower stop.</p>' : '')+
-      ((d.setup==="HDF"||d.dx) ? '<p class="note warn">Darvas / High Dry Fry entry: a <b>buy-stop just above the prior day’s high</b> once price is clearing the base; initial stop <b>1% under entry</b> or below the base low, whichever is tighter. Add on strength, never average down.</p>' : '');
+      ((d.setup==="HDF"||d.dx) ? '<p class="note warn">Darvas / High Dry Fry entry: a <b>buy-stop just above the prior day’s high</b> once price is clearing the base; initial stop <b>1% under entry</b> or below the base low, whichever is tighter. Add on strength, never average down.</p>' : '')+
+      runPlanHtml(d)+lotteryHtml(d);
 
     renderShareholding(d);
     renderNewsPanel(d);
@@ -8693,6 +8760,22 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
   // ships as a backed signal, not a reference-only classification. Requires >=2 years (>=500
   // trading days) between the two anchor pivots — shorter lines are deliberately excluded, they
   // tested worse than a coin flip.
+  // ── 52-week-high breakout on volume — the "50% run plan" candidate (ships WITH its honest numbers).
+  // Fires on the latest bar only: close above the highest CLOSE of the prior 252 sessions, volume >= 1.5x its own
+  // 50-day average (current bar included), and close above the 200-SMA. Backtest (750 stocks, 10y, entry at next-day open,
+  // 0.4% round-trip cost, 8,270 signals, one per stock per 20 sessions): see the chip text for the numbers. The edge over a
+  // random entry under the same exit rules is small (+1.2 to +6.0 points of expectancy per trade across the slices tested; ahead of
+  // random in 6 of 9 entry years, behind in 2020, 2022 and 2024) and ALL results are flattered by survivorship (today's listed stocks). Not a 50%-per-trade promise.
+  function breakout52At(c,vol){
+    var n=c.length; if(n<260 || !vol) return null;
+    var t=n-1, ph=-1e9, k, s200=0, v50=0;
+    for(k=t-252;k<t;k++){ if(c[k]>ph) ph=c[k]; }
+    for(k=t-199;k<=t;k++) s200+=c[k]; s200/=200;
+    for(k=t-49;k<=t;k++) v50+=(vol[k]||0); v50/=50;
+    if(!(v50>0)) return null;
+    if(c[t]>ph && c[t]>s200 && vol[t]>=1.5*v50) return { level:Math.round(ph*100)/100, volMult:Math.round(vol[t]/v50*10)/10 };
+    return null;
+  }
   function trendBreakoutAt(h,c){
     var n=c.length; if(n<560) return null;
     var i=n-1, lookback=550, minSpan=500, freshBars=5, from=Math.max(0,i-lookback);
@@ -9457,6 +9540,13 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
     // multi-year downtrend-line breakout — backed signal, see trendBreakoutAt()
     var tbrk = trendBreakoutAt(h,c);
     var tbrkStr = tbrk ? [tbrk.ago, tbrk.spanYears, tbrk.lineNow].join("|") : "";
+    // 52-week-high breakout on volume — see breakout52At()
+    var hbrk = breakout52At(c,vol);
+    var hbrkStr = hbrk ? [hbrk.level, hbrk.volMult].join("|") : "";
+    // average daily traded value over the last 50 sessions, in rupees crore — used by the lottery list's liquidity floor
+    var liqSum=0, liqN=0, lk;
+    for(lk=Math.max(0,c.length-50); lk<c.length; lk++){ if(vol && vol[lk]>0){ liqSum+=c[lk]*vol[lk]; liqN++; } }
+    var liqStr = liqN>=30 ? String(Math.round(liqSum/liqN/1e7*10)/10) : "";
     // pre-breakout readiness — coil/dry-volume/near-highs/trend/not-extended, 4+ of 5 at once
     var rdy = preBreakoutRead({c:c, h:h, l:l, v:vol});
     var rdyFlagBits = rdy ? [rdy.flags.tight,rdy.flags.dryVol,rdy.flags.nearHigh,rdy.flags.trend,rdy.flags.notExt].map(function(x){return x?1:0;}).join("") : "";
@@ -9497,7 +9587,7 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       blueSky: (bsky.newHigh && bsky.above) ? 1 : 0,
       fibZone: fib ? fib.zone : "",
       fibRetr: fib ? Math.round(fib.retr*100)/100 : null,
-      coil: coilStr, mvt: mvtStr, gg: ggStr, sg: sgStr, dx: dxStr, hdf: hdfStr, cdl: cdlStr, mb: "", vm: vmStr, acc: accStr, vsk: vskStr, vfh: vfhStr, gxw: gxwStr, sx: sxStr, cm: cmStr, pb: pbStr, rdy: rdyStr, db: dbStr, bp: bpStr, tf: tfStr, chg: chgStr, bm: bmStr, chg1d: chg1d, sbnc: sbncStr, tbrk: tbrkStr,
+      coil: coilStr, mvt: mvtStr, gg: ggStr, sg: sgStr, dx: dxStr, hdf: hdfStr, cdl: cdlStr, mb: "", vm: vmStr, acc: accStr, vsk: vskStr, vfh: vfhStr, gxw: gxwStr, sx: sxStr, cm: cmStr, pb: pbStr, rdy: rdyStr, db: dbStr, bp: bpStr, tf: tfStr, chg: chgStr, bm: bmStr, chg1d: chg1d, sbnc: sbncStr, tbrk: tbrkStr, hbrk: hbrkStr, liq: liqStr,
       revYoY: null, profYoY: null, epsYoY: null, qDate: "", profYoYPrev: null, ttmYoY: null   // filled in later by applyFund()
     };
   }
@@ -9508,7 +9598,7 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       r.basePct||0, r.baseBars||0, r.stage2||0, (r.rs==null?"":r.rs), (r.setup||""),
       (r.trig||""), (r.trigWR==null?"":r.trigWR), (r.athPct==null?"":r.athPct), (r.blueSky||0),
       (r.revYoY==null?"":r.revYoY), (r.profYoY==null?"":r.profYoY), (r.epsYoY==null?"":r.epsYoY), (r.qDate||""),
-      (r.profYoYPrev==null?"":r.profYoYPrev), (r.ttmYoY==null?"":r.ttmYoY), (r.coil||""), (r.mvt||""), (r.gg||""), (r.sg||""), (r.dx||""), (r.hdf||""), (r.cdl||""), (r.mb||""), (r.vm||""), (r.adr==null?"":r.adr), (r.nr||""), (r.gx||""), (r.acc||""), (r.vsk||""), (r.vfh||""), (r.gxw||""), (r.sx||""), (r.cm||""), (r.pb||""), (r.rdy||""), (r.db||""), (r.bp||""), (r.tf||""), (r.chg||""), (r.bm||""), (r.chg1d==null?"":r.chg1d), (r.sbnc||""), (r.tbrk||"")].join(", ");
+      (r.profYoYPrev==null?"":r.profYoYPrev), (r.ttmYoY==null?"":r.ttmYoY), (r.coil||""), (r.mvt||""), (r.gg||""), (r.sg||""), (r.dx||""), (r.hdf||""), (r.cdl||""), (r.mb||""), (r.vm||""), (r.adr==null?"":r.adr), (r.nr||""), (r.gx||""), (r.acc||""), (r.vsk||""), (r.vfh||""), (r.gxw||""), (r.sx||""), (r.cm||""), (r.pb||""), (r.rdy||""), (r.db||""), (r.bp||""), (r.tf||""), (r.chg||""), (r.bm||""), (r.chg1d==null?"":r.chg1d), (r.sbnc||""), (r.tbrk||""), (r.hbrk||""), (r.liq||"")].join(", ");
   }
 
   /* ---------- auto-screen: fetch adapters ---------- */
