@@ -521,7 +521,7 @@ table.sc-setup td.num{font-family:"IBM Plex Mono",monospace;text-align:right}
   <div class="wordmark">
     <span class="mark" aria-hidden="true">₹</span>
     <div>
-      <h1 title="Momentum + pullback screener · NSE swing setups · build 2026-12-02c">The 10% Ledger</h1>
+      <h1 title="Momentum + pullback screener · NSE swing setups · build 2026-12-02f">The 10% Ledger</h1>
     </div>
   </div>
   <div class="controls">
@@ -1191,6 +1191,10 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
             <option value="qvgx">💎 High ROCE + positive cash flow + low P/E + golden cross (your screen — no backtested edge)</option>
             <option value="commodity">🧪 Commodity-linked stocks (36 mapped · explains same-week moves, does NOT predict)</option>
             <option value="hbrk">🏁 52-week-high breakout on volume — 50% run plan (small edge; most picks still lose ~15%)</option>
+            <option value="successhammer">🏆 Successful Hammer — winning list (closed above the hammer high, not below its low)</option>
+            <option value="hammerwatch">🔨 Hammer watching — waiting for a close above the high (drops below the low)</option>
+            <option value="dhammer">🔨 Hammer after a long downtrend, at the 10/50-SMA (small edge over any beaten-down stock; mostly 2020)</option>
+            <option value="dhammervol">🔨⚡ ...same, with volume ≥1.5× average (+7pt vs control, but only 94 past cases — unproven)</option>
             <option value="lottery">🎟 Lottery tickets — most volatile in this scan, ₹10 cr/day floor, max 10 (22% reach +20% in a month, 49% hit the -10% stop first)</option>
             <option value="newsunexplained">📰 Unexplained big movers — today's move, no news found</option>
             <option value="newsexplained">📰 Explained big movers — today's move, has a news catalyst</option>
@@ -2267,6 +2271,10 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       var hbp = (p[58]||"").split("|");
       d.hbrk = (hbp[0]!=="" && hbp[0]!=null && isFinite(+hbp[0])) ? { level:+hbp[0], volMult:+hbp[1] } : null;
       d.liq = (p[59]!=="" && p[59]!=null && isFinite(+p[59])) ? +p[59] : null;     // avg daily traded value, Rs crore (50d)
+      var shp = (p[61]||"").split("|");
+      d.shm = (shp[0]==="W" || shp[0]==="S") ? { state:(shp[0]==="W"?"won":"watch"), sigAgo:+shp[1], confAgo:+shp[2], L:+shp[3], H:+shp[4], entry:+shp[5], hc:+shp[6], vol:+shp[7] } : null;   // Successful Hammer list
+      var dhp = (p[60]||"").split("|");
+      d.dhm = (dhp[0]!=="" && dhp[0]!=null && isFinite(+dhp[0])) ? { sma:+dhp[0], vol:+dhp[1], low:(dhp[2]!==undefined&&dhp[2]!==""&&isFinite(+dhp[2]))?+dhp[2]:null } : null;     // downtrend hammer at the 10/50-SMA; low = the hammer bar's low
       var st = deriveStructure(d.price, d.breakout, d.basePct, d.baseBars, d.volRatio);
       d.structurePts=st.pts; d.structureLbl=st.label;
       rows.push(d);
@@ -3363,6 +3371,10 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       case "commodity":      return !!COMMOD_LINKS[d.symbol];
       case "hbrk":           return !!d.hbrk;
       case "lottery":        return !!(state.lotterySet && state.lotterySet[d.symbol]);
+      case "successhammer":  return !!(d.shm && d.shm.state==="won");
+      case "hammerwatch":    return !!(d.shm && d.shm.state==="watch");
+      case "dhammer":        return !!d.dhm;
+      case "dhammervol":     return !!(d.dhm && d.dhm.vol===1);
       case "newsunexplained": return newsMoverStatus(d.symbol)==="unexplained";
       case "newsexplained":   return newsMoverStatus(d.symbol)==="explained";
       case "mb":         return d.mb && /^(A|B)$/.test(d.mb.cls);
@@ -3433,6 +3445,45 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
         '<div><div class="k">Reached +20% / hit stop first</div><div class="v warn">22% (typical 11%) / 49%</div></div>'+
       '</div>'+
       '<p class="note warn"><b>Lottery ticket, not a forecast.</b> About 1 in 5 of these reaches +20% within a month and about 1 in 2 hits the -10% stop first; the plan breaks even on average. The hit rate was 14–31% depending on the year (18% in 2025, 14% in 2026). Only stocks trading at least ₹10 crore a day are listed'+(state.lotterySet.__excluded?' ('+state.lotterySet.__excluded+' too-thin names were left out of this scan)':'')+(state.lotterySet.__noLiq?' — <b>this scan has no liquidity data, so no floor was applied; re-run the scan</b>':'')+'. Even so, a gap or circuit limit can stop you out worse than −10%. Keep every ticket small — the cap above is what all '+k+' lose together if each stops out. Hover for the full backtest.</p>';
+  }
+
+  var SHM_TXT = "BACKTEST of this list (699 stocks, 10 years, 846 hammers, 0.4% costs; a stock is bought at the next open after its first close above the hammer high and sold on a close below the hammer low, or after 1 year): 61% of hammers reached the winning list and 38% were dropped first (37% / 62% for an ordinary downtrend day). Winning-list trades averaged +21.4% each (win rate 23%, average win +124%, average loss -8.5%) — BUT an ordinary downtrend day run through the same rules earned +20.7%, so the hammer itself added only +0.7% (range -7.2% to +9.2%). 2020 alone was +111% per trade; without it about +7.7% (control about +6.7%). As a 10-slot paper portfolio: 6.56x vs the Nifty's 2.53x (+24% a year) but only 81 trades, a -50% worst drawdown and -22% in 2018; adding a 25% trail after +25% gave 3.53x and a -39% drawdown. Survivorship flatters it (today's listed stocks, so non-recoverers are missing). After a stock was dropped, 58% were higher six months later. REFERENCE LIST, not a proven signal.";
+  function shmPlanHtml(d){
+    if(!d.shm || d.shm.state!=="won") return "";
+    var e=d.shm.entry, L=d.shm.L, buf=(d.price/L-1)*100, ret=(d.price/e-1)*100, trailOn=d.shm.hc>=e*1.25, trail=trailOn?Math.max(L,d.shm.hc*0.75):null, ps=(d.price>L)?positionSize(d.price,L):null;
+    return '<div class="ladder" style="margin-top:10px" title="'+esc(SHM_TXT)+'">'+
+        '<div><span class="k">🏆 Successful Hammer · entry ref (open after promotion)</span><span class="v">'+inr(e)+'</span></div>'+
+        '<div><span class="k">Now ('+(ret>=0?"+":"")+ret.toFixed(1)+'% since entry)</span><span class="v '+(ret>=0?"pos":"neg")+'">'+inr(d.price)+'</span></div>'+
+        '<div><span class="k">Drop line = hammer low (close below it)</span><span class="v neg">'+inr(L)+'</span></div>'+
+        '<div><span class="k">'+(trailOn?'Trail (25% below the highest close)':'Trail starts at +25%')+'</span><span class="v">'+inr(trailOn?trail:e*1.25)+'</span></div>'+
+      '</div>'+
+      '<div class="posgrid">'+
+        '<div><div class="k">Above the drop line</div><div class="v '+(buf>25?"warn":"")+'">'+(buf>=0?"+":"")+buf.toFixed(1)+'%'+(buf>25?' — far; consider the trail':'')+'</div></div>'+
+        '<div><div class="k">Size · '+nfmt(state.riskpct,2)+'% risk to the drop line</div><div class="v">'+(ps?nfmt(ps.qty,0)+' sh · '+inr(ps.deploy):'–')+'</div></div>'+
+        '<div><div class="k">Hammer high (promotion line)</div><div class="v">'+inr(d.shm.H)+'</div></div>'+
+        '<div><div class="k">Volume ≥1.5× on the hammer</div><div class="v">'+(d.shm.vol?"yes":"no")+'</div></div>'+
+      '</div>'+
+      '<p class="note warn"><b>Rule of the list:</b> stay on it while price has not closed below the hammer low <b>'+inr(L)+'</b>; sell the next open after such a close. After a big run that line is far below price — the 25% trail (after +25%) protects more and roughly halves the long-run return but also cuts the worst drawdown (−39% vs −50%). <b>Honest odds:</b> the winning list earned +21.4% per trade on paper but an ordinary downtrend day earned +20.7% under the same rules — the hammer adds almost nothing, and about 2020 alone drove +111% per trade. Hover for the full backtest.</p>';
+  }
+
+  // Plan for the downtrend hammer (10-SMA version): stop at the hammer bar's LOW, trail after +25%. Backtested 2026-12-02 (785 cases, 750 stocks, 10y).
+  var DHM_PLAN_TXT = "Backtest of this plan (785 cases of a hammer at the 10-SMA with the 10-SMA below the 50-SMA after a long downtrend; entry next open, stop at the hammer bar's low, then trail 25% below the highest close once up 25%, up to 1 year, 0.4% costs): about 95% were stopped out (average risk 4%), win rate 14%, average win +65%, average loss -4.3%, expectancy +5.3% per trade = +1.26R. Per unit of risk that beats the -15% stop version (+12.5% per trade but only +0.83R). BUT an ordinary day in the same downtrend with the same low-stop rule also earned +0.91R (+3.2%), so the hammer's edge over it is +2.1% per trade with a range of -1.1% to +6.1% — not clearly real. Most of the result is 2020 (+33% per trade that year); excluding 2020 it was about +1.4% per trade, and 2018, 2019, 2021, 2023 and 2024 were flat to negative. With volume >= 1.5x average (94 cases): +17.5% per trade (+3.5R), 87% stopped out, +14.3 points vs control (range +2.5 to +28.8) — promising but small and unproven. Holding only 63 days instead: +2.2% per trade (+0.44R). Gaps below the low fill worse than the stop; 6 of 7 trades will be small losses.";
+  function dhammerPlanHtml(d){
+    if(!d.dhm || d.dhm.sma!==10 || d.dhm.low==null || !(d.dhm.low<d.price)) return "";
+    var e=d.price, stop=d.dhm.low, risk=(e-stop)/e*100, ps=positionSize(e,stop), act=e*1.25;
+    return '<div class="ladder" style="margin-top:10px" title="'+esc(DHM_PLAN_TXT)+'">'+
+        '<div><span class="k">🔨 Hammer plan · Entry</span><span class="v">≈ '+inr(e)+'</span></div>'+
+        '<div><span class="k">Stop at hammer low (-'+risk.toFixed(1)+'%)</span><span class="v neg">'+inr(stop)+'</span></div>'+
+        '<div><span class="k">Trail starts at +25%</span><span class="v">'+inr(act)+'</span></div>'+
+        '<div><span class="k">Time exit</span><span class="v">1 year</span></div>'+
+      '</div>'+
+      '<div class="posgrid">'+
+        '<div><div class="k">Size · '+nfmt(state.riskpct,2)+'% risk, stop at low</div><div class="v">'+nfmt(ps.qty,0)+' sh · '+inr(ps.deploy)+(ps.capped?' <span class="warn">(capital-capped)</span>':'')+'</div></div>'+
+        '<div><div class="k">Stopped out (tested)</div><div class="v neg">≈ 95% (win rate 14%)</div></div>'+
+        '<div><div class="k">Avg win / avg loss</div><div class="v">+65% / -4.3%</div></div>'+
+        '<div><div class="k">Per trade vs same-downtrend control</div><div class="v warn">+1.26R vs +0.91R (not clearly real)</div></div>'+
+      '</div>'+
+      '<p class="note warn"><b>Tight stop, rare big winners.</b> Stopping at the hammer’s low risks only ~4% a trade, so about 6 of every 7 trades are small losses and a few run far. The edge over simply buying any stock in the same downtrend with the same stop is small and not statistically clear; most of the result is the 2020 rebound. Many stops are gap-prone — a gap below the low fills worse than the stop. Volume on the hammer day (1.5× average) looked better but rests on only 94 cases. Hover for the full backtest.</p>';
   }
 
   // "50% run plan" for the 52-week-high breakout candidate: entry / stop / trailing exit + the honest backtest numbers.
@@ -3539,6 +3590,16 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       c:"pos"});
     var cmChip = commodityChip(d); if(cmChip) tags.push(cmChip);
     if(state.lotterySet && state.lotterySet[d.symbol]) tags.push({s:"🎟 Lottery ticket #"+state.lotterySet[d.symbol]+" (22% → +20%, 49% stop first)", t:"🎟 ADR "+d.adr.toFixed(1)+"% — #"+state.lotterySet[d.symbol]+" most volatile in this scan. "+LOTTERY_TXT, c:"warn"});
+    if(d.shm && d.shm.state==="won"){
+      var shmRet=(d.price/d.shm.entry-1)*100;
+      tags.push({s:"🏆 Successful Hammer · "+(shmRet>=0?"+":"")+shmRet.toFixed(0)+"% since entry", t:"🏆 Successful Hammer — a strong bullish hammer at the 10-SMA after a long downtrend ("+d.shm.sigAgo+" sessions ago, low "+inr(d.shm.L)+", high "+inr(d.shm.H)+") that then closed above its high ("+d.shm.confAgo+" sessions ago) and has not closed below its low since. "+SHM_TXT, c:"warn"});
+    } else if(d.shm){
+      tags.push({s:"🔨 Hammer watching · needs a close above "+inr(d.shm.H), t:"🔨 Hammer watching — strong bullish hammer "+d.shm.sigAgo+" sessions ago (low "+inr(d.shm.L)+", high "+inr(d.shm.H)+"). A close above "+inr(d.shm.H)+" within 20 sessions of the hammer promotes it to the Successful Hammer list; a close below "+inr(d.shm.L)+" drops it. "+SHM_TXT, c:"warn"});
+    }
+    if(d.dhm) tags.push({s:"🔨 Downtrend hammer @ "+d.dhm.sma+"-SMA"+(d.dhm.vol?" ⚡vol":""),
+      t:"🔨 Bullish hammer today after a long downtrend (below the 200- and 50-SMA, down 20%+ in 6 months, 30%+ off the 52-week high), sitting right at / just under the "+d.dhm.sma+"-SMA"+(d.dhm.vol?", on 1.5x+ average volume":"")+". "+
+        "BACKTEST (750 stocks, 10 years, next-open entry, 0.4% costs, compared with the SAME downtrend without a hammer): hammer at the 10-SMA, 813 cases — 63-day return vs Nifty +3.7% against +1.6% for any beaten-down stock (the hammer adds about +2.0 points, range +0.2 to +4.0); beat the Nifty over 63 days only 49% of the time; 27% reached +50% before a -15% stop (26% for any downtrend stock, 30% for a random day). HUGE-MOVE ODDS (10-SMA below the 50-SMA, 785 cases): closed +50% above entry at some point within 6 months in 21% of cases and +100% within a year in 18% — identical to ANY stock in that downtrend (21% / 18%), so the hammer does not raise the odds of a huge move; with volume >= 1.5x (94 cases) it was 22% / 26%. Most of the lift came from the 2020 rebound (+22.8% that year); excluding 2020 it was +1.0% vs -0.4%. At the 50-SMA (212 cases): +3.0% vs +1.6%, not distinguishable from luck. With volume >= 1.5x average (94 cases): +8.9% vs +1.6% (about +7 points, range +1.7 to +14.1), 57% beat the Nifty, 33% reached +50% before the stop — but only 94 cases (78 without 2020) and four variants were tried, so treat it as a lead, not a proven signal. Screenshots of hammers that ran are the winners you can see; the ones that failed are in the 49%. REFERENCE ONLY.",
+      c:"warn"});
     if(d.hbrk) tags.push({s:"🏁 52w-high breakout "+d.hbrk.volMult+"× vol · run plan", t:"🏁 Closed above its 52-week closing high ("+inr(d.hbrk.level)+") today on "+d.hbrk.volMult+"× its 50-day average volume, above the 200-SMA. "+RUN_STATS_TXT, c:"warn"});
     if(d.bp) d.bp.forEach(function(x){
       var m=BASE_PATTERN[x.code]; if(!m) return;
@@ -4464,6 +4525,7 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
     state.lotterySet = lotteryRanks(rows);
     var pool = rows.filter(function(d){ return bookInScope(d, scope); });
     if(scope==="lottery") pool.sort(function(a,b){ return state.lotterySet[a.symbol]-state.lotterySet[b.symbol]; });
+    else if(scope==="successhammer" || scope==="hammerwatch") pool.sort(function(a,b){ function key(d){ return d.shm ? (d.shm.state==="won" ? d.shm.confAgo : d.shm.sigAgo) : 999; } return key(a)-key(b); });
     else if(scope==="holdings"){
       var urgency={EXIT:0, "TRIM / TIGHTEN":1, "HOLD — cut size":2, "HOLD & RIDE":3};
       var openBySym={}; jList().forEach(function(p){ if(p.status==="open") openBySym[p.symbol]=p; });
@@ -4631,7 +4693,7 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       })()+
       (rrBad ? '<p class="note neg">Reward:risk is below the 2:1 gate — skip this one, or wait for a tighter entry / lower stop.</p>' : '')+
       ((d.setup==="HDF"||d.dx) ? '<p class="note warn">Darvas / High Dry Fry entry: a <b>buy-stop just above the prior day’s high</b> once price is clearing the base; initial stop <b>1% under entry</b> or below the base low, whichever is tighter. Add on strength, never average down.</p>' : '')+
-      runPlanHtml(d)+lotteryHtml(d);
+      runPlanHtml(d)+dhammerPlanHtml(d)+shmPlanHtml(d)+lotteryHtml(d);
 
     renderShareholding(d);
     renderNewsPanel(d);
@@ -8776,6 +8838,61 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
     if(c[t]>ph && c[t]>s200 && vol[t]>=1.5*v50) return { level:Math.round(ph*100)/100, volMult:Math.round(vol[t]/v50*10)/10 };
     return null;
   }
+  // ── Hammer after a LONG downtrend, right at / just under the 10- or 50-SMA (the reverse of the uptrend-only hammer badge).
+  // Latest bar only. Downtrend = below the 200- AND 50-SMA, down 20%+ over 6 months, 30%+ below the 52-week closing high.
+  // Hammer = the tool's own shape rule (lower wick >= 2.2x body and >= half the range, short upper wick), bullish close, range >= 2%.
+  // Location = bar low at/below the SMA and the close within -3%..+2% of it. Backtest (750 stocks, 10y, de-clustered, vs the SAME
+  // downtrend with no hammer): see the chip. Small edge over "any beaten-down stock", mostly via 2020 — reference, not a backed signal.
+  function downtrendHammerAt(op,h,l,c,vol){
+    var n=c.length; if(n<260) return null;
+    var t=n-1, O=op[t], C=c[t], Hi=h[t], Lo=l[t], rng=Hi-Lo, k, s10=0, s50=0, s200=0, hi=-1e9;
+    if(!(rng>0) || !(C>0)) return null;
+    for(k=t-9;k<=t;k++) s10+=c[k]; s10/=10; for(k=t-49;k<=t;k++) s50+=c[k]; s50/=50; for(k=t-199;k<=t;k++) s200+=c[k]; s200/=200;
+    for(k=t-251;k<=t;k++) if(c[k]>hi) hi=c[k];
+    if(!(C<s200 && C<s50 && (C/c[t-126]-1)<=-0.20 && (C/hi-1)<=-0.30)) return null;
+    var ar=0; for(k=t-20;k<t;k++) ar+=h[k]-l[k]; ar/=20;
+    var body=Math.abs(C-O)||rng*0.001, upW=Hi-Math.max(O,C), loW=Math.min(O,C)-Lo;
+    if(!(C>=O && loW>=body*2.2 && loW>=rng*0.5 && upW<=rng*0.28 && rng>=ar*0.6 && rng/C>=0.02)) return null;
+    function at(s){ return Lo<=s && C>=s*0.97 && C<=s*1.02; }
+    var sma = (at(s10) && s10<s50) ? 10 : (at(s50) ? 50 : 0); if(!sma) return null;   // the 10-SMA flavour requires the 10-SMA to sit BELOW the 50-SMA
+    var v50=0; if(vol){ for(k=t-49;k<=t;k++) v50+=(vol[k]||0); v50/=50; }
+    return { sma:sma, vol:(v50>0 && vol[t]>=1.5*v50)?1:0, low:Lo };
+  }
+  // ── SUCCESSFUL HAMMER — the hammer sandbox list. Replays the downtrend-hammer-at-the-10-SMA signal (10-SMA below the 50-SMA) over the
+  // last ~285 sessions and keeps the state of the most recent one: WATCHING (no close yet above the hammer's high or below its low, within
+  // 20 sessions), WON (first close above the hammer HIGH — it is on the winning list), or gone (a close below the hammer LOW drops it at any time).
+  // Backtest 2026-12-02 (699 stocks, 10y): 61% of hammers reach the winning list (38% dropped first; 37% / 62% for an ordinary downtrend day);
+  // winners averaged +21.4% per trade, BUT an ordinary downtrend day through the same rules earned +20.7% — the hammer adds only +0.7%
+  // (range -7.2 to +9.2). 2020 alone was +111% per trade; without it ~+7.7% (control ~+6.7%). Survivorship flatters it. Reference list, not a backed signal.
+  function successfulHammerAt(op,h,l,c,vol){
+    var n=c.length; if(n<300 || !vol) return null;
+    var ps=[0], pv=[0], i, t, k, j;
+    for(i=0;i<n;i++){ ps.push(ps[i]+c[i]); pv.push(pv[i]+(vol[i]||0)); }
+    function sm(x,m){ return x-m+1>=0 ? (ps[x+1]-ps[x+1-m])/m : null; }
+    var won=null, watch=null, last=-99, start=Math.max(252, n-285);
+    for(t=start;t<n-1;t++){
+      if(t-last<10) continue;
+      var C=c[t], O=op[t], Hi=h[t], Lo=l[t], rng=Hi-Lo; if(!(rng>0) || !(C>0)) continue;
+      var s10=sm(t,10), s50=sm(t,50), s200=sm(t,200); if(s10==null||s50==null||s200==null) continue;
+      if(!(C<s200 && C<s50 && (C/c[t-126]-1)<=-0.20)) continue;
+      var hi=-1e9; for(k=t-251;k<=t;k++) if(c[k]>hi) hi=c[k];
+      if(!((C/hi-1)<=-0.30)) continue;
+      var ar=0; for(k=t-20;k<t;k++) ar+=h[k]-l[k]; ar/=20;
+      var body=Math.abs(C-O)||rng*0.001, upW=Hi-Math.max(O,C), loW=Math.min(O,C)-Lo;
+      if(!(C>=O && loW>=body*2.2 && loW>=rng*0.5 && upW<=rng*0.28 && rng>=ar*0.6 && rng/C>=0.02)) continue;
+      if(!(Lo<=s10 && C>=s10*0.97 && C<=s10*1.02 && s10<s50)) continue;
+      last=t;
+      var conf=-1, drop=-1, stale=false;
+      for(j=t+1;j<n;j++){ if(c[j]<Lo){ drop=j; break; } if(conf<0 && c[j]>Hi) conf=j; if(conf<0 && j-t>=20){ stale=true; break; } }
+      if(drop>=0 || stale) continue;
+      var v50=(pv[t+1]-pv[t-49])/50, volOk=(v50>0 && vol[t]>=1.5*v50)?1:0;
+      if(conf>=0){
+        var entry=(conf+1<n)?op[conf+1]:c[conf], hc=entry; for(k=conf+1;k<n;k++) if(c[k]>hc) hc=c[k];
+        won={state:"W", sigAgo:n-1-t, confAgo:n-1-conf, L:Lo, H:Hi, entry:entry, hc:hc, vol:volOk};
+      } else watch={state:"S", sigAgo:n-1-t, confAgo:-1, L:Lo, H:Hi, entry:0, hc:0, vol:volOk};
+    }
+    return won || watch;
+  }
   function trendBreakoutAt(h,c){
     var n=c.length; if(n<560) return null;
     var i=n-1, lookback=550, minSpan=500, freshBars=5, from=Math.max(0,i-lookback);
@@ -9547,6 +9664,12 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
     var liqSum=0, liqN=0, lk;
     for(lk=Math.max(0,c.length-50); lk<c.length; lk++){ if(vol && vol[lk]>0){ liqSum+=c[lk]*vol[lk]; liqN++; } }
     var liqStr = liqN>=30 ? String(Math.round(liqSum/liqN/1e7*10)/10) : "";
+    // hammer after a long downtrend at the 10/50-SMA — see downtrendHammerAt()
+    var dhm = downtrendHammerAt(op,h,l,c,vol);
+    var dhmStr = dhm ? [dhm.sma, dhm.vol, dhm.low].join("|") : "";
+    // Successful Hammer list state (most recent downtrend hammer: watching / on the winning list) — see successfulHammerAt()
+    var shm = successfulHammerAt(op,h,l,c,vol);
+    var shmStr = shm ? [shm.state, shm.sigAgo, shm.confAgo, shm.L, shm.H, shm.entry, shm.hc, shm.vol].join("|") : "";
     // pre-breakout readiness — coil/dry-volume/near-highs/trend/not-extended, 4+ of 5 at once
     var rdy = preBreakoutRead({c:c, h:h, l:l, v:vol});
     var rdyFlagBits = rdy ? [rdy.flags.tight,rdy.flags.dryVol,rdy.flags.nearHigh,rdy.flags.trend,rdy.flags.notExt].map(function(x){return x?1:0;}).join("") : "";
@@ -9587,7 +9710,7 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       blueSky: (bsky.newHigh && bsky.above) ? 1 : 0,
       fibZone: fib ? fib.zone : "",
       fibRetr: fib ? Math.round(fib.retr*100)/100 : null,
-      coil: coilStr, mvt: mvtStr, gg: ggStr, sg: sgStr, dx: dxStr, hdf: hdfStr, cdl: cdlStr, mb: "", vm: vmStr, acc: accStr, vsk: vskStr, vfh: vfhStr, gxw: gxwStr, sx: sxStr, cm: cmStr, pb: pbStr, rdy: rdyStr, db: dbStr, bp: bpStr, tf: tfStr, chg: chgStr, bm: bmStr, chg1d: chg1d, sbnc: sbncStr, tbrk: tbrkStr, hbrk: hbrkStr, liq: liqStr,
+      coil: coilStr, mvt: mvtStr, gg: ggStr, sg: sgStr, dx: dxStr, hdf: hdfStr, cdl: cdlStr, mb: "", vm: vmStr, acc: accStr, vsk: vskStr, vfh: vfhStr, gxw: gxwStr, sx: sxStr, cm: cmStr, pb: pbStr, rdy: rdyStr, db: dbStr, bp: bpStr, tf: tfStr, chg: chgStr, bm: bmStr, chg1d: chg1d, sbnc: sbncStr, tbrk: tbrkStr, hbrk: hbrkStr, liq: liqStr, dhm: dhmStr, shm: shmStr,
       revYoY: null, profYoY: null, epsYoY: null, qDate: "", profYoYPrev: null, ttmYoY: null   // filled in later by applyFund()
     };
   }
@@ -9598,7 +9721,7 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       r.basePct||0, r.baseBars||0, r.stage2||0, (r.rs==null?"":r.rs), (r.setup||""),
       (r.trig||""), (r.trigWR==null?"":r.trigWR), (r.athPct==null?"":r.athPct), (r.blueSky||0),
       (r.revYoY==null?"":r.revYoY), (r.profYoY==null?"":r.profYoY), (r.epsYoY==null?"":r.epsYoY), (r.qDate||""),
-      (r.profYoYPrev==null?"":r.profYoYPrev), (r.ttmYoY==null?"":r.ttmYoY), (r.coil||""), (r.mvt||""), (r.gg||""), (r.sg||""), (r.dx||""), (r.hdf||""), (r.cdl||""), (r.mb||""), (r.vm||""), (r.adr==null?"":r.adr), (r.nr||""), (r.gx||""), (r.acc||""), (r.vsk||""), (r.vfh||""), (r.gxw||""), (r.sx||""), (r.cm||""), (r.pb||""), (r.rdy||""), (r.db||""), (r.bp||""), (r.tf||""), (r.chg||""), (r.bm||""), (r.chg1d==null?"":r.chg1d), (r.sbnc||""), (r.tbrk||""), (r.hbrk||""), (r.liq||"")].join(", ");
+      (r.profYoYPrev==null?"":r.profYoYPrev), (r.ttmYoY==null?"":r.ttmYoY), (r.coil||""), (r.mvt||""), (r.gg||""), (r.sg||""), (r.dx||""), (r.hdf||""), (r.cdl||""), (r.mb||""), (r.vm||""), (r.adr==null?"":r.adr), (r.nr||""), (r.gx||""), (r.acc||""), (r.vsk||""), (r.vfh||""), (r.gxw||""), (r.sx||""), (r.cm||""), (r.pb||""), (r.rdy||""), (r.db||""), (r.bp||""), (r.tf||""), (r.chg||""), (r.bm||""), (r.chg1d==null?"":r.chg1d), (r.sbnc||""), (r.tbrk||""), (r.hbrk||""), (r.liq||""), (r.dhm||""), (r.shm||"")].join(", ");
   }
 
   /* ---------- auto-screen: fetch adapters ---------- */
