@@ -521,7 +521,7 @@ table.sc-setup td.num{font-family:"IBM Plex Mono",monospace;text-align:right}
   <div class="wordmark">
     <span class="mark" aria-hidden="true">₹</span>
     <div>
-      <h1 title="Momentum + pullback screener · NSE swing setups · build 2026-10-05b">The 10% Ledger</h1>
+      <h1 title="Momentum + pullback screener · NSE swing setups · build 2026-12-01a">The 10% Ledger</h1>
     </div>
   </div>
   <div class="controls">
@@ -1188,6 +1188,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
             <option value="trendfollow">📈 Trend structure (HH+HL daily + weekly, RSI ≥50)</option>
             <option value="supportbounce">🩹 Bounced off support (last 1-2 sessions — no backtested edge, reference only)</option>
             <option value="trendbreakout">🏔️ Multi-year downtrend line breakout (backtested: 20d excess +0.35% to +0.75% vs Nifty, ≥2yr line)</option>
+            <option value="qvgx">💎 High ROCE + positive cash flow + low P/E + golden cross (your screen — no backtested edge)</option>
+            <option value="commodity">🧪 Commodity-linked stocks (36 mapped · explains same-week moves, does NOT predict)</option>
             <option value="newsunexplained">📰 Unexplained big movers — today's move, no news found</option>
             <option value="newsexplained">📰 Explained big movers — today's move, has a news catalyst</option>
             <option value="watchlist">Watchlist</option>
@@ -2191,7 +2193,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
           revCAGR:mbNum(17), patCAGR:mbNum(18), roce:mbNum(19), roceUp:mbNum(20), cfoPat:mbNum(21), de:mbNum(22),
           impG:mbNum(23), mcapCr:mbNum(24), isFin:+mbp[25]||0,
           scen: sc.length>=4 ? {exitPE:+sc[0], r3:+sc[1], r5:+sc[2], r10:+sc[3], histG:(sc[4]===""||sc[4]==null?null:+sc[4])} : null,
-          iBits:(mbp[27]||"").split("+").filter(Boolean)
+          iBits:(mbp[27]||"").split("+").filter(Boolean),
+          ocfPos:mbNum(28), fcfPos:mbNum(29)
         };
       })() : null;
       var vmp = (p[38]||"").split("|");
@@ -3279,6 +3282,18 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
     var ext = d.breakout>0 ? (d.price - d.breakout)/d.breakout : 0;
     return ext >= -0.02 && ext <= 0.03;
   }
+  // The user's own screen: High ROCE + positive cash flow + low P/E + a fresh 10/50 golden cross.
+  //   ROCE >= 20% (EBIT / (equity + debt), latest fiscal year; banks/NBFCs excluded — ROCE is
+  //   meaningless for them), operating AND free cash flow both positive in the latest fiscal year,
+  //   0 < P/E <= 20 (trailing EPS), 10-SMA crossed above the 50-SMA within the last 5 sessions.
+  // Needs "Deep fundamentals (Multibagger Radar)" on during the scan. Backtested point-in-time on
+  // 715 stocks, Jul 2023 -> now (annual results lagged 90 days, 362 events): NO edge over a plain
+  // fresh golden cross (20d excess vs Nifty -0.14%/49% win vs -0.20%/49%; 60d +0.35% vs +0.25%) and
+  // the last year was negative. The fundamentals leg alone only worked in the 2023-24 value rally.
+  function qvGoldenCross(d){
+    var m = d.mb;
+    return !!(d.gx && m && !m.isFin && m.roce!=null && m.roce>=0.20 && m.ocfPos===1 && m.fcfPos===1 && m.pe!=null && m.pe>0 && m.pe<=20);
+  }
   function bookInScope(d, scope){
     switch(scope){
       case "holdings":   return jList().some(function(p){ return p.status==="open" && p.symbol===d.symbol; });
@@ -3339,6 +3354,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       case "trendfollow":  return !!(d.tf && d.tf.pass);
       case "supportbounce": return !!d.sbnc;
       case "trendbreakout":  return !!d.tbrk;
+      case "qvgx":           return qvGoldenCross(d);
+      case "commodity":      return !!COMMOD_LINKS[d.symbol];
       case "newsunexplained": return newsMoverStatus(d.symbol)==="unexplained";
       case "newsexplained":   return newsMoverStatus(d.symbol)==="explained";
       case "mb":         return d.mb && /^(A|B)$/.test(d.mb.cls);
@@ -3348,6 +3365,32 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       case "watchlist":  return bookWL()[d.symbol]===1;
       default:           return true;
     }
+  }
+
+  // Commodity links — a hand-written, textbook map (signs fixed BEFORE testing). +1 = stock tends to rise with the commodity
+  // (producer / price-linked), -1 = commodity is a cost input. Tested Nov 2021–Nov 2026 on weekly returns vs Nifty; see COMMOD_STATS.
+  var COMMOD_LINKS = {
+    ASIANPAINT:[["Brent crude",-1]], BERGEPAINT:[["Brent crude",-1]], KANSAINER:[["Brent crude",-1]], PIDILITIND:[["Brent crude",-1]],
+    MRF:[["Brent crude",-1]], APOLLOTYRE:[["Brent crude",-1]], CEATLTD:[["Brent crude",-1]], JKTYRE:[["Brent crude",-1]], INDIGO:[["Brent crude",-1]],
+    BPCL:[["Brent crude",-1]], IOC:[["Brent crude",-1]], HINDPETRO:[["Brent crude",-1]], ONGC:[["Brent crude",1]], OIL:[["Brent crude",1]],
+    HINDALCO:[["Aluminium",1],["Copper",1]], NATIONALUM:[["Aluminium",1]], VEDL:[["Aluminium",1],["Copper",1],["Silver",1]], HINDZINC:[["Silver",1]],
+    HINDCOPPER:[["Copper",1]], POLYCAB:[["Copper",-1]], KEI:[["Copper",-1]], FINCABLES:[["Copper",-1]],
+    TATASTEEL:[["Steel",1]], JSWSTEEL:[["Steel",1]], JINDALSTEL:[["Steel",1]], SAIL:[["Steel",1]],
+    BALRAMCHIN:[["Sugar",1]], TRIVENI:[["Sugar",1]], EIDPARRY:[["Sugar",1]], DHAMPURSUG:[["Sugar",1]], DALMIASUG:[["Sugar",1]],
+    GUJGASLTD:[["Natural gas",-1]], IGL:[["Natural gas",-1]], MGL:[["Natural gas",-1]],
+    MUTHOOTFIN:[["Gold",1]], MANAPPURAM:[["Gold",1]]
+  };
+  // same-week "moved the expected way" rate after strong (top-third) weekly commodity moves — from the backtest
+  var COMMOD_STATS = {"Brent crude":"67%","Aluminium":"77%","Copper":"63%","Silver":"75%","Gold":"63%","Steel":"58% (not significant)","Sugar":"54% (weak)","Natural gas":"45% (did NOT hold)"};
+  function commodityChip(d){
+    var L = COMMOD_LINKS[d.symbol]; if(!L) return null;
+    var names = L.map(function(x){ return x[0]; }), roles = {}, i;
+    L.forEach(function(x){ roles[x[1]>0?"producer / price-linked":"cost input"]=1; });
+    var role = Object.keys(roles).join(" + ");
+    var lines = L.map(function(x){ return x[0]+" — "+(x[1]>0?"stock tends to RISE with it":"stock tends to FALL when it rises")+" · same-week hit rate "+COMMOD_STATS[x[0]]; }).join("; ");
+    return {s:"🧪 Linked: "+names.join(", ")+" ("+role+")",
+      t:"🧪 Commodity link — "+lines+". EXPLAINS what moved the stock, does NOT predict it. A hand-written textbook map (signs set before testing), backtested on the 33 mapped stocks that had price history (of 36), weekly returns vs Nifty, Nov 2021–Nov 2026: in the SAME week as a strong commodity move the mapped stocks went the expected way ~63–77% of the time for crude/aluminium/copper/silver (pooled +1.35%, t=9.5) — but the next 4 weeks gave +0.31% (t=0.6, nothing), and 6–9 months later -0.01%/-0.07% (t≈0). Most of the 'next week' effect is just Monday catching up with US futures that closed after India. Annual margins moved as expected in the same fiscal year (+1.8pp) but NOT the year after (-1.6pp, commodity moves tend to reverse). The market prices these links within the week, so by the time you see the commodity move it is already in the stock. Use it to understand why a stock moved, not to time it. Only 36 stocks are mapped; a stock without this chip is simply not mapped, not unexposed.",
+      c:"dim"};
   }
 
   // which screens / filters this stock currently passes — answers "appears in which filter"
@@ -3424,10 +3467,15 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       t:"🩹 Closed back above support (≈"+inr(d.sbnc.support)+") "+(d.sbnc.ago===0?"today":d.sbnc.ago+"d ago")+
         " — reference only, NOT a backed signal. Backtested 4 separate versions of this idea (loose, strict single-touch, multi-touch zone, with/without volume) on 750 stocks/10y: every one came back statistically indistinguishable from a random day (20d median +0.65% vs +0.60% baseline, 52.8% vs 52.6% win, n=94,688) — the stricter/more textbook versions were if anything slightly worse. Shown so you can eyeball the setup yourself, not because it predicts anything.",
       c:"warn"});
+    if(qvGoldenCross(d)) tags.push({s:"💎 Quality + value + golden cross",
+      t:"💎 ROCE "+(d.mb.roce*100).toFixed(0)+"% · P/E "+d.mb.pe+" · operating & free cash flow positive · fresh 10/50 golden cross "+(d.gx.ago===0?"today":d.gx.ago+"d ago")+
+        ". Your screen, shown as a shortlist — NOT a return predictor. Backtested point-in-time on 715 stocks since Jul 2023 (annual results lagged 90 days, 362 events): 20-day return vs Nifty -0.14% (49% win) against -0.20% (49%) for ANY fresh golden cross; 60-day +0.35% vs +0.25% — no edge over a plain golden cross, and the last 12 months were negative (39% win, -4.3% over 60 days). The fundamentals alone (without waiting for a cross) only beat the market in the 2023-24 value rally and were flat-to-negative after that. Treat it as 'decent business at a fair price whose trend just turned up', then do your own homework.",
+      c:"warn"});
     if(d.tbrk) tags.push({s:"🏔️ "+d.tbrk.spanYears+"yr trendline break"+(d.tbrk.ago===0?" today":" "+d.tbrk.ago+"d ago"),
       t:"🏔️ Broke above a "+d.tbrk.spanYears+"-year downtrend line (≈"+inr(d.tbrk.lineNow)+") "+(d.tbrk.ago===0?"today":d.tbrk.ago+"d ago")+
         " — Jeffrey Neumann's core entry (Schwager, Unknown Market Wizards): breakouts from long (1-5yr) downtrend lines, not short-term ones. Backtested on 750 stocks/10y, measured BOTH raw and excess-vs-Nifty return (raw alone overstates edge — it's mostly market drift): a 1-year line showed NO edge (20d excess -0.81% vs -0.45% baseline — worse than baseline). A real >=2-year line is different — 20d excess +0.35% vs -0.27% baseline (n=5,131); >=3-year even stronger, +0.75% vs -0.15% baseline (n=3,076). This badge only fires on lines >=2 years — shorter ones are deliberately excluded.",
       c:"pos"});
+    var cmChip = commodityChip(d); if(cmChip) tags.push(cmChip);
     if(d.bp) d.bp.forEach(function(x){
       var m=BASE_PATTERN[x.code]; if(!m) return;
       tags.push({s:m.emoji+" "+m.name, t:m.emoji+" "+m.name+" — "+basePatternTooltip(x).replace(/^O'Neil [a-z ]+— /,""), c: x.code==="TWT" ? "pos" : "warn"});
@@ -10245,6 +10293,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
       cfoPat: cfoPat!=null?Math.round(cfoPat*100)/100:null,
       de: deNow!=null?Math.round(deNow*100)/100:null,
       impG: impliedG, mcapCr: mcapCr, isFin: isFin?1:0,
+      ocfPos: last(ocf)!=null ? (last(ocf)>0?1:0) : null,    // latest fiscal year operating cash flow > 0
+      fcfPos: last(fcf)!=null ? (last(fcf)>0?1:0) : null,    // latest fiscal year free cash flow > 0
       scen: scen
     };
   }
@@ -10274,7 +10324,8 @@ return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(Co
           n(mb.revCAGR), n(mb.patCAGR), n(mb.roce), n(mb.roceUp), n(mb.cfoPat), n(mb.de),
           n(mb.impG), n(mb.mcapCr), mb.isFin,
           s ? [s.exitPE, Math.round(s.r3*1000)/1000, Math.round(s.r5*1000)/1000, Math.round(s.r10*1000)/1000, (s.histG==null?"":Math.round(s.histG*1000)/1000)].join("~") : "",
-          mb.iBits.join("+")
+          mb.iBits.join("+"),
+          n(mb.ocfPos), n(mb.fcfPos)
         ].join("|");
       }
     }
